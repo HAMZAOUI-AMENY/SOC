@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  coworking-soap:
+    container_name: coworking-soap
+    build: ./coworking-subscription-soap
+    ports:
+      - "8081:8081"
+    networks:
+      - city-network
+  coworking-rest:
+    container_name: coworking-rest
+    build: ./coworking-booking-rest
+    ports:
+      - "8082:8082"
+    networks:
+      - city-network
+  coworking-graphql:
+    container_name: coworking-graphql
+    build: ./coworking-graphql
+    ports:
+      - "8084:8084" 
+    networks:
+      - city-network
+  coworking-grpc:
+    container_name: coworking-grpc
+    build: ./coworking-grpc-service
+    ports:
+      - "9090:9090"  
+      - "8085:8085"  
+    networks:
+      - city-network
+  orchestrator:
+    container_name: orchestrator
+    build: ./orchestrator-service
+    ports:
+      - "8086:8086" 
+    depends_on:
+      - coworking-soap
+      - coworking-rest
+      - coworking-grpc
+      - coworking-graphql
+    environment:
+      - SERVICES_REST_URL=http://coworking-rest:8082/api/v1
+      - SERVICES_GRAPHQL_URL=http://coworking-graphql:8084/graphql  
+      - SERVICES_SOAP_URL=http://coworking-soap:8081/SubscriptionWS
+    networks:
+      - city-network
+  api-gateway:
+    container_name: api-gateway
+    build: ./api-gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      - orchestrator
+      - coworking-rest
+      - coworking-graphql
+    networks:
+      - city-network
+
+networks:
+  city-network:
+    driver: bridge

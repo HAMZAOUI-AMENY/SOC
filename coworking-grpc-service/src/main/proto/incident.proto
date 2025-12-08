@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.coworking.grpc.proto";
+option java_outer_classname = "IncidentProto";
+
+package incident;
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
+enum TypeIncident {
+  TECHNIQUE = 0;
+  SECURITE = 1;
+  HYGIENE = 2;
+  EQUIPEMENT = 3;
+  RESEAU = 4;
+  CLIMATISATION = 5;
+}
+
+enum PrioriteIncident {
+  BASSE = 0;
+  MOYENNE = 1;
+  HAUTE = 2;
+  URGENTE = 3;
+}
+
+enum StatutIncident {
+  OUVERT = 0;
+  EN_TRAITEMENT = 1;
+  RESOLU = 2;
+  FERME = 3;
+}
+
+message CreateIncidentRequest {
+  string titre = 1;
+  string description = 2;
+  TypeIncident type = 3;
+  PrioriteIncident priorite = 4;
+  int64 espaceId = 5;
+  int64 rapportePar = 6;  // ID du client/employé
+}
+
+message IncidentResponse {
+  int64 id = 1;
+  string titre = 2;
+  string description = 3;
+  TypeIncident type = 4;
+  PrioriteIncident priorite = 5;
+  StatutIncident statut = 6;
+  int64 espaceId = 7;
+  int64 rapportePar = 8;
+  google.protobuf.Timestamp dateCreation = 9;
+  google.protobuf.Timestamp dateResolution = 10;
+  string commentaireResolution = 11;
+}
+
+message GetIncidentRequest {
+  int64 id = 1;
+}
+
+message ListIncidentsRequest {
+  StatutIncident statut = 1;
+  PrioriteIncident priorite = 2;
+  int32 limit = 3;
+}
+
+message ListIncidentsResponse {
+  repeated IncidentResponse incidents = 1;
+  int32 total = 2;
+}
+
+message UpdateStatutIncidentRequest {
+  int64 id = 1;
+  StatutIncident nouveauStatut = 2;
+  string commentaire = 3;
+}
+
+message ResolveIncidentRequest {
+  int64 id = 1;
+  string solution = 2;
+}
+
+service IncidentService {
+  rpc CreateIncident(CreateIncidentRequest) returns (IncidentResponse);
+  
+  rpc GetIncident(GetIncidentRequest) returns (IncidentResponse);
+  
+  rpc ListIncidents(ListIncidentsRequest) returns (ListIncidentsResponse);
+  
+  rpc UpdateStatutIncident(UpdateStatutIncidentRequest) returns (IncidentResponse);
+  
+  rpc ResolveIncident(ResolveIncidentRequest) returns (IncidentResponse);
+  
+  rpc ReportIncidentsEnMasse(stream CreateIncidentRequest) returns (BatchIncidentResponse);
+  
+  rpc TrackIncidents(stream TrackIncidentRequest) returns (stream IncidentResponse);
+}
+
+message BatchIncidentResponse {
+  int32 nombreCreees = 1;
+  repeated int64 incidentIds = 2;
+}
+
+message TrackIncidentRequest {
+  int64 incidentId = 1;
+}

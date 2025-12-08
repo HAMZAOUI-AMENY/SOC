@@ -1,0 +1,20 @@
+server:
+  port: 8086  
+
+spring:
+  application:
+    name: orchestrator-service
+
+grpc:
+  client:
+    alerte-service:
+      address: static://coworking-grpc:9090
+      negotiation-type: plaintext
+
+services:
+  soap:
+    url: http://coworking-soap:8081/SubscriptionWS
+  rest:
+    url: http://coworking-rest:8082/api/v1
+  graphql:
+    url: http://coworking-graphql:8084/graphql 

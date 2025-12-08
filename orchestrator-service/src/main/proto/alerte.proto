@@ -1,0 +1,127 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.coworking.grpc.proto";
+option java_outer_classname = "AlerteProto";
+
+package alerte;
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
+
+// ========== ENUMS ==========
+
+enum TypeAlerte {
+  INCENDIE = 0;
+  INTRUSION = 1;
+  PANNE_TECHNIQUE = 2;
+  EVACUATION = 3;
+  MAINTENANCE = 4;
+}
+
+enum NiveauGravite {
+  INFO = 0;
+  AVERTISSEMENT = 1;
+  CRITIQUE = 2;
+  URGENCE = 3;
+}
+
+enum StatutAlerte {
+  ACTIVE = 0;
+  EN_COURS = 1;
+  RESOLUE = 2;
+  ARCHIVEE = 3;
+}
+
+// ========== MESSAGES ==========
+
+// Message pour créer une alerte
+message CreateAlerteRequest {
+  string titre = 1;
+  string description = 2;
+  TypeAlerte type = 3;
+  NiveauGravite gravite = 4;
+  int64 espaceId = 5;
+  string nomEspace = 6;
+}
+
+// Message de réponse avec l'alerte créée
+message AlerteResponse {
+  int64 id = 1;
+  string titre = 2;
+  string description = 3;
+  TypeAlerte type = 4;
+  NiveauGravite gravite = 5;
+  StatutAlerte statut = 6;
+  int64 espaceId = 7;
+  string nomEspace = 8;
+  google.protobuf.Timestamp dateCreation = 9;
+  google.protobuf.Timestamp dateResolution = 10;
+}
+
+// Message pour récupérer une alerte par ID
+message GetAlerteRequest {
+  int64 id = 1;
+}
+
+// Message pour lister les alertes actives
+message ListAlertesRequest {
+  StatutAlerte statut = 1;
+  NiveauGravite gravite = 2;
+  int32 limit = 3;
+}
+
+message ListAlertesResponse {
+  repeated AlerteResponse alertes = 1;
+  int32 total = 2;
+}
+
+// Message pour résoudre une alerte
+message ResolveAlerteRequest {
+  int64 id = 1;
+  string commentaireResolution = 2;
+}
+
+// Message pour les alertes par espace
+message GetAlertesByEspaceRequest {
+  int64 espaceId = 1;
+}
+// Message pour streaming d'alertes critiques
+message StreamAlertesRequest {
+  NiveauGravite graviteMin = 1;
+}
+
+// ========== SERVICE ==========
+
+service AlerteService {
+  // Unary RPC : Créer une alerte
+  rpc CreateAlerte(CreateAlerteRequest) returns (AlerteResponse);
+  
+  // Unary RPC : Récupérer une alerte par ID
+  rpc GetAlerte(GetAlerteRequest) returns (AlerteResponse);
+  
+  // Unary RPC : Lister les alertes
+  rpc ListAlertes(ListAlertesRequest) returns (ListAlertesResponse);
+  
+  // Unary RPC : Résoudre une alerte
+  rpc ResolveAlerte(ResolveAlerteRequest) returns (AlerteResponse);
+  
+  // Unary RPC : Alertes par espace
+  rpc GetAlertesByEspace(GetAlertesByEspaceRequest) returns (ListAlertesResponse);
+  
+  // Server Streaming RPC : Stream d'alertes critiques en temps réel
+  rpc StreamAlertesCritiques(StreamAlertesRequest) returns (stream AlerteResponse);
+  
+  // Unary RPC : Statistiques des alertes
+rpc GetStatistiquesAlertes(google.protobuf.Empty) returns (StatistiquesAlertesResponse);
+}
+
+// Message pour les statistiques
+message StatistiquesAlertesResponse {
+  int32 totalAlertes = 1;
+  int32 alertesActives = 2;
+  int32 alertesCritiques = 3;
+  int32 alertesResolues = 4;
+  map<string, int32> alertesParType = 5;
+  map<string, int32> alertesParGravite = 6;
+}

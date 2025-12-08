@@ -1,0 +1,293 @@
+# Types scalaires personnalisés
+scalar DateTime
+scalar Date
+
+# ==================== ÉNUMÉRATIONS ====================
+
+enum TypeNotification {
+    RESERVATION_CONFIRMEE
+    RESERVATION_ANNULEE
+    RAPPEL_RESERVATION
+    ABONNEMENT_EXPIRE
+    NOUVEL_ESPACE
+    MAINTENANCE
+}
+
+enum StatutNotification {
+    NON_LUE
+    LUE
+    ARCHIVEE
+}
+
+enum PeriodeStatistique {
+    JOUR
+    SEMAINE
+    MOIS
+    ANNEE
+}
+
+# ==================== TYPES OBJETS ====================
+
+# Type pour les notifications en temps réel
+type Notification {
+    id: ID!
+    titre: String!
+    message: String!
+    type: TypeNotification!
+    statut: StatutNotification!
+    clientId: ID!
+    dateCreation: DateTime!
+    lue: Boolean!
+}
+
+# Type pour les avis/évaluations des espaces
+type Avis {
+    id: ID!
+    espaceId: ID!
+    nomEspace: String
+    clientId: ID!
+    nomClient: String
+    note: Int!              # Entre 1 et 5
+    commentaire: String
+    dateAvis: DateTime!
+}
+
+# Type pour l'historique des réservations (lecture seule)
+type HistoriqueReservation {
+    id: ID!
+    clientId: ID!
+    nomClient: String
+    prenomClient: String
+    espaceId: ID!
+    nomEspace: String
+    typeEspace: String
+    dateDebut: DateTime!
+    dateFin: DateTime!
+    montantTotal: Float!
+    dureeHeures: Int!
+    dateReservation: DateTime!
+    statut: String!         # CONFIRMEE, ANNULEE, TERMINEE
+}
+
+# Type pour les statistiques globales
+type StatistiqueGlobale {
+    totalReservations: Int!
+    totalClients: Int!
+    totalEspaces: Int!
+    tauxOccupation: Float!
+    revenuTotal: Float!
+    espacePopulaire: EspacePopulaire
+    clientFidele: ClientFidele
+}
+
+# Sous-type pour l'espace le plus populaire
+type EspacePopulaire {
+    espaceId: ID!
+    nomEspace: String!
+    nombreReservations: Int!
+}
+
+# Sous-type pour le client le plus fidèle
+type ClientFidele {
+    clientId: ID!
+    nomComplet: String!
+    nombreReservations: Int!
+    montantTotal: Float!
+}
+
+# Statistiques par période
+type StatistiquePeriode {
+    periode: String!
+    nombreReservations: Int!
+    revenu: Float!
+    tauxOccupation: Float!
+}
+
+# Statistiques par espace
+type StatistiqueEspace {
+    espaceId: ID!
+    nomEspace: String!
+    typeEspace: String!
+    nombreReservations: Int!
+    tauxOccupation: Float!
+    revenuGenere: Float!
+    noteMoyenne: Float
+}
+
+# Type pour les créneaux disponibles
+type CreneauDisponible {
+    espaceId: ID!
+    nomEspace: String!
+    typeEspace: String!
+    capacite: Int!
+    prixHeure: Float!
+    dateDebut: DateTime!
+    dateFin: DateTime!
+    dureeDisponible: Int!  # en heures
+}
+
+# ==================== TYPES INPUT ====================
+
+input AvisInput {
+    espaceId: ID!
+    clientId: ID!
+    note: Int!              # Validation 1-5 à faire côté serveur
+    commentaire: String
+}
+
+input NotificationInput {
+    titre: String!
+    message: String!
+    type: TypeNotification!
+    clientId: ID!
+}
+
+input RechercheHistoriqueInput {
+    clientId: ID
+    espaceId: ID
+    dateDebut: DateTime
+    dateFin: DateTime
+    statut: String
+}
+# Dans la section ==================== TYPES INPUT ====================
+
+input SynchronisationReservationInput {
+    clientId: ID!
+    espaceId: ID!
+    debut: DateTime!
+    fin: DateTime!
+    montantTotal: Float!
+    nomClient: String!
+    prenomClient: String!
+    nomEspace: String!
+    typeEspace: String!
+    statut: String! # Correspond au StatutReservation (e.g., "ANNULEE", "TERMINEE")
+}
+
+# ==================== QUERIES ====================
+
+type Query {
+    # ---------- Notifications ----------
+    # Toutes les notifications d'un client
+    notificationsByClient(clientId: ID!): [Notification!]!
+    
+    # Notifications non lues d'un client
+    notificationsNonLues(clientId: ID!): [Notification!]!
+    
+    # Une notification par ID
+    notificationById(id: ID!): Notification
+    
+    # ---------- Avis ----------
+    # Tous les avis d'un espace
+    avisByEspace(espaceId: ID!): [Avis!]!
+    
+    # Tous les avis d'un client
+    avisByClient(clientId: ID!): [Avis!]!
+    
+    # Note moyenne d'un espace
+    noteMoyenneEspace(espaceId: ID!): Float
+    
+    # Meilleurs espaces (par note moyenne)
+    topEspaces(limit: Int): [StatistiqueEspace!]!
+    
+    # ---------- Historique & Recherche ----------
+    # Historique complet des réservations
+    historiqueReservations: [HistoriqueReservation!]!
+    
+    # Recherche avancée dans l'historique (RICHESSE GraphQL)
+    searchHistorique(criteres: RechercheHistoriqueInput!): [HistoriqueReservation!]!
+    
+    # Réservations d'un client spécifique
+    historiqueByClient(clientId: ID!): [HistoriqueReservation!]!
+    
+    # Réservations d'un espace spécifique
+    historiqueByEspace(espaceId: ID!): [HistoriqueReservation!]!
+    
+    # ---------- Statistiques & Analytics ----------
+    # Statistiques globales du coworking
+    statistiquesGlobales: StatistiqueGlobale!
+    
+    # Statistiques par période
+    statistiquesByPeriode(
+        periode: PeriodeStatistique!
+        annee: Int!
+        mois: Int
+    ): [StatistiquePeriode!]!
+    
+    # Statistiques détaillées par espace
+    statistiquesEspaces: [StatistiqueEspace!]!
+    
+    # Analyse d'un client (ses réservations, dépenses, etc.)
+    analyseClient(clientId: ID!): AnalyseClient!
+    
+    # ---------- Disponibilité intelligente ----------
+    # Trouver les créneaux disponibles selon critères
+    creneauxDisponibles(
+        typeEspace: String
+        dateDebut: DateTime!
+        dateFin: DateTime!
+        capaciteMin: Int
+        prixMax: Float
+    ): [CreneauDisponible!]!
+    
+    # Recommandations personnalisées pour un client
+    recommandationsEspaces(clientId: ID!): [StatistiqueEspace!]!
+}
+
+# Type pour l'analyse client
+type AnalyseClient {
+    clientId: ID!
+    nomComplet: String!
+    nombreReservations: Int!
+    montantTotalDepense: Float!
+    dureeOccupationTotale: Int!
+    espacePreferee: String
+    derniereDateReservation: DateTime
+}
+
+# ==================== MUTATIONS ====================
+
+type Mutation {
+    # ---------- Notifications ----------
+    # Créer une notification
+    createNotification(input: NotificationInput!): Notification!
+    
+    # Marquer une notification comme lue
+    marquerNotificationLue(id: ID!): Notification!
+    
+    # Supprimer une notification
+    deleteNotification(id: ID!): Boolean!
+    
+    # Marquer toutes les notifications d'un client comme lues
+    marquerToutesLues(clientId: ID!): Int!
+    
+    # ---------- Avis ----------
+    # Ajouter un avis
+    ajouterAvis(input: AvisInput!): Avis!
+    
+    # Modifier un avis
+    modifierAvis(id: ID!, input: AvisInput!): Avis!
+    
+    # Supprimer un avis
+    supprimerAvis(id: ID!): Boolean!
+    
+    # ---------- Historique ----------
+    
+    # 👈 NOUVEAU : Synchroniser une réservation (maintenant DEDANS)
+    synchroniserReservation(input: SynchronisationReservationInput!): HistoriqueReservation!
+    
+    # Archiver une réservation (changer son statut)
+    archiverReservation(id: ID!): HistoriqueReservation!
+}
+# ==================== SUBSCRIPTIONS ====================
+
+type Subscription {
+    # S'abonner aux nouvelles notifications d'un client
+    nouvelleNotification(clientId: ID!): Notification!
+    
+    # S'abonner aux nouveaux avis d'un espace
+    nouvelAvis(espaceId: ID!): Avis!
+    
+    # S'abonner aux nouvelles réservations (pour le dashboard admin)
+    nouvelleReservation: HistoriqueReservation!
+}

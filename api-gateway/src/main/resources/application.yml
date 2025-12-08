@@ -1,0 +1,47 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  main:
+    web-application-type: reactive
+
+  cloud:
+    gateway:
+      routes:
+        # 1. ORCHESTRATOR
+        - id: orchestrator-route
+          uri: http://orchestrator:8086 
+          predicates:
+            - Path=/api/orchestrator/**
+
+        # 2. REST
+        - id: rest-route
+          uri: http://coworking-rest:8082
+          predicates:
+            - Path=/api/v1/**
+
+        # 3. GRAPHQL
+        - id: graphql-route
+          uri: http://coworking-graphql:8084  
+          predicates:
+            - Path=/graphql/**, /graphiql/**
+
+        # 4. SOAP
+        - id: soap-route
+          uri: http://coworking-soap:8081
+          predicates:
+            - Path=/SubscriptionWS/**
+
+      # CORS
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: "*"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+            allowedHeaders: "*"
