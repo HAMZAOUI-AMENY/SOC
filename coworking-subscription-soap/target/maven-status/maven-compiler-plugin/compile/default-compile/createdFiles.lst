@@ -1,0 +1,12 @@
+com\coworking\soap\model\ReponseOperation.class
+com\coworking\soap\model\LigneFacture.class
+com\coworking\soap\model\StatistiquesFacturation.class
+com\coworking\soap\ServeurSubscriptionWS.class
+com\coworking\soap\model\Abonnement.class
+com\coworking\soap\model\FactureDetaillee.class
+com\coworking\soap\model\PlanAbonnement.class
+com\coworking\soap\model\Remise.class
+com\coworking\soap\service\SubscriptionServiceImpl.class
+com\coworking\soap\model\Facture.class
+com\coworking\soap\service\ISubscriptionService.class
+com\coworking\soap\model\Paiement.class
