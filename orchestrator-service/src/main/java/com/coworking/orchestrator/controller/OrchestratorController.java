@@ -357,7 +357,7 @@ public class OrchestratorController {
     }
 
     private Map<String, Object> getStatistiquesGraphQL() {
-        String query = "{\"query\": \"query { statistiquesGlobales { totalReservations totalClients totalEspaces tauxOccupation revenuTotal } }\"}";
+        String query = "{\"query\": \"query { statistiquesGlobales { totalReservations totalClients totalEspaces tauxOccupation revenuTotal espacePopulaire { espaceId nomEspace nombreReservations } clientFidele { clientId nomComplet nombreReservations montantTotal } } }\"}";
 
         try {
             HttpHeaders headers = new HttpHeaders();
@@ -365,9 +365,19 @@ public class OrchestratorController {
             HttpEntity<String> entity = new HttpEntity<>(query, headers);
             ResponseEntity<Map> response = restTemplate.postForEntity(graphqlUrl, entity, Map.class);
             
-            return (Map<String, Object>) ((Map) response.getBody().get("data")).get("statistiquesGlobales");
+            Map<String, Object> body = response.getBody();
+            if (body != null && body.containsKey("data")) {
+                Map<String, Object> data = (Map<String, Object>) body.get("data");
+                if (data != null && data.containsKey("statistiquesGlobales")) {
+                    return (Map<String, Object>) data.get("statistiquesGlobales");
+                }
+            }
+            
+            System.err.println("⚠️ GraphQL: Données statistiquesGlobales manquantes");
+            return new HashMap<>();
         } catch (Exception e) {
             System.err.println("⚠️ Erreur stats GraphQL: " + e.getMessage());
+            e.printStackTrace();
             return new HashMap<>();
         }
     }

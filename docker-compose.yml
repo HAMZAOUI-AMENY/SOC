@@ -8,6 +8,7 @@ services:
       - "8081:8081"
     networks:
       - city-network
+
   coworking-rest:
     container_name: coworking-rest
     build: ./coworking-booking-rest
@@ -15,6 +16,7 @@ services:
       - "8082:8082"
     networks:
       - city-network
+
   coworking-graphql:
     container_name: coworking-graphql
     build: ./coworking-graphql
@@ -22,6 +24,7 @@ services:
       - "8084:8084" 
     networks:
       - city-network
+
   coworking-grpc:
     container_name: coworking-grpc
     build: ./coworking-grpc-service
@@ -30,9 +33,12 @@ services:
       - "8085:8085"  
     networks:
       - city-network
+
   orchestrator:
     container_name: orchestrator
-    build: ./orchestrator-service
+    build:
+      context: .
+      dockerfile: ./orchestrator-service/Dockerfile
     ports:
       - "8086:8086" 
     depends_on:
@@ -46,6 +52,7 @@ services:
       - SERVICES_SOAP_URL=http://coworking-soap:8081/SubscriptionWS
     networks:
       - city-network
+
   api-gateway:
     container_name: api-gateway
     build: ./api-gateway
