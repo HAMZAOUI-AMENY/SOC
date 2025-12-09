@@ -5,7 +5,7 @@ import com.coworking.graphql.model.StatutReservation;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import java.time.OffsetDateTime; // 👈 CORRECTION
+import java.time.OffsetDateTime;
 import java.util.List;
 
 public interface HistoriqueReservationRepository extends JpaRepository<HistoriqueReservation, Long> {
@@ -14,9 +14,7 @@ public interface HistoriqueReservationRepository extends JpaRepository<Historiqu
     List<HistoriqueReservation> findByEspaceIdOrderByDateDebutDesc(Long espaceId);
     List<HistoriqueReservation> findByClientIdAndEspaceId(Long clientId, Long espaceId);
     
-    // Modification des types ici : LocalDateTime -> OffsetDateTime
-    List<HistoriqueReservation> findByDateDebutBetween(OffsetDateTime debut, OffsetDateTime fin);
-    
+    // Recherche multicritères
     @Query("SELECT h FROM HistoriqueReservation h WHERE " +
              "(:clientId IS NULL OR h.clientId = :clientId) AND " +
              "(:espaceId IS NULL OR h.espaceId = :espaceId) AND " +
@@ -24,13 +22,15 @@ public interface HistoriqueReservationRepository extends JpaRepository<Historiqu
              "(:dateFin IS NULL OR h.dateFin <= :dateFin) AND " +
              "(:statut IS NULL OR h.statut = :statut)")
     List<HistoriqueReservation> searchHistorique(
-        @Param("clientId") Long clientId,
-        @Param("espaceId") Long espaceId,
-        @Param("dateDebut") OffsetDateTime dateDebut, // 👈 CORRECTION
-        @Param("dateFin") OffsetDateTime dateFin,     // 👈 CORRECTION
-        @Param("statut") StatutReservation statut
+            @Param("clientId") Long clientId,
+            @Param("espaceId") Long espaceId,
+            @Param("dateDebut") OffsetDateTime dateDebut,
+            @Param("dateFin") OffsetDateTime dateFin,
+            @Param("statut") StatutReservation statut
     );
     
+    // --- STATISTIQUES ---
+
     @Query("SELECT COUNT(h) FROM HistoriqueReservation h")
     Long countTotalReservations();
     
@@ -43,21 +43,26 @@ public interface HistoriqueReservationRepository extends JpaRepository<Historiqu
     @Query("SELECT COUNT(DISTINCT h.espaceId) FROM HistoriqueReservation h")
     Long countDistinctEspaceId();
     
-    @Query("SELECT h.espaceId, h.nomEspace, COUNT(h) as nbReservations " +
+    // Espace le plus populaire (pour StatistiqueGlobale)
+    // Retourne: [espaceId, nomEspace, nbReservations]
+    @Query("SELECT h.espaceId, h.nomEspace, COUNT(h) as nb " +
             "FROM HistoriqueReservation h " +
             "GROUP BY h.espaceId, h.nomEspace " +
-            "ORDER BY nbReservations DESC")
+            "ORDER BY nb DESC")
     List<Object[]> findMostPopularEspace();
     
-    @Query("SELECT h.clientId, h.nomClient, h.prenomClient, COUNT(h) as nbReservations, SUM(h.montantTotal) as total " +
+    // Client le plus actif (pour StatistiqueGlobale)
+    // Retourne: [clientId, nomClient, prenomClient, nbReservations, totalDepense]
+    @Query("SELECT h.clientId, h.nomClient, h.prenomClient, COUNT(h) as nb, SUM(h.montantTotal) as total " +
             "FROM HistoriqueReservation h " +
             "GROUP BY h.clientId, h.nomClient, h.prenomClient " +
-            "ORDER BY nbReservations DESC")
+            "ORDER BY nb DESC")
     List<Object[]> findMostActiveClient();
     
+    // Statistiques par Espace (pour le tableau de bord détaillé)
+    // Retourne: [espaceId, nomEspace, typeEspace, count, sum]
     @Query("SELECT h.espaceId, h.nomEspace, h.typeEspace, COUNT(h), SUM(h.montantTotal) " +
-            "FROM HistoriqueReservation h " +
-            "WHERE h.statut != 'ANNULEE' " +
-            "GROUP BY h.espaceId, h.nomEspace, h.typeEspace")
+           "FROM HistoriqueReservation h " +
+           "GROUP BY h.espaceId, h.nomEspace, h.typeEspace")
     List<Object[]> findStatistiquesByEspace();
 }

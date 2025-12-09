@@ -123,7 +123,7 @@ type CreneauDisponible {
     prixHeure: Float!
     dateDebut: DateTime!
     dateFin: DateTime!
-    dureeDisponible: Int!  # en heures
+    dureeDisponible: Int! 
 }
 
 # ==================== TYPES INPUT ====================
@@ -218,8 +218,7 @@ type Query {
     statistiquesEspaces: [StatistiqueEspace!]!
     
     # Analyse d'un client (ses réservations, dépenses, etc.)
-    analyseClient(clientId: ID!): AnalyseClient!
-    
+    analyseClient(clientId: ID!): AnalyseClient!    
     # ---------- Disponibilité intelligente ----------
     # Trouver les créneaux disponibles selon critères
     creneauxDisponibles(

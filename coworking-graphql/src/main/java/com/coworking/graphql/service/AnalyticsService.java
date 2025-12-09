@@ -1,18 +1,14 @@
 package com.coworking.graphql.service;
 
-import com.coworking.graphql.dto.PeriodeStatistique;
+import com.coworking.graphql.dto.ClientFidele;
+import com.coworking.graphql.dto.EspacePopulaire;
 import com.coworking.graphql.dto.StatistiqueEspace;
-import com.coworking.graphql.dto.StatistiquePeriode;
-import com.coworking.graphql.model.HistoriqueReservation;
-import com.coworking.graphql.model.StatutReservation;
 import com.coworking.graphql.repository.AvisRepository;
 import com.coworking.graphql.repository.HistoriqueReservationRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -24,156 +20,89 @@ public class AnalyticsService {
     @Autowired
     private AvisRepository avisRepository;
 
-    // ========== MÉTHODES DE STATISTIQUES ==========
+    // --- INDICATEURS GLOBAUX ---
 
-    /**
-     * Calculer le taux d'occupation global
-     */
     public Double calculerTauxOccupation() {
         Long totalEspacesLong = historiqueRepository.countDistinctEspaceId();
-        Integer totalEspaces = totalEspacesLong != null ? totalEspacesLong.intValue() : 0;
+        double totalEspaces = (totalEspacesLong != null) ? totalEspacesLong.doubleValue() : 0.0;
 
-        if (totalEspaces == 0) {
-            return 0.0;
-        }
+        if (totalEspaces == 0) return 0.0;
 
-        long reservationsActives = historiqueRepository.findAll().stream()
-            .filter(r -> r.getStatut() == StatutReservation.CONFIRMEE || 
-                         r.getStatut() == StatutReservation.EN_COURS)
-            .count();
-
-        return (double) reservationsActives / totalEspaces * 100;
+        // Simplification: On considère qu'une réservation = 1 unité d'occupation
+        Long reservations = historiqueRepository.countTotalReservations();
+        double nbRes = (reservations != null) ? reservations.doubleValue() : 0.0;
+        
+        // Logique arbitraire pour l'exemple (à affiner selon votre règle métier)
+        // Disons qu'on vise 30 résas par espace par mois
+        return (nbRes / (totalEspaces * 30.0)) * 100.0; 
     }
 
-    /**
-     * Obtenir les statistiques par période
-     */
-    public List<StatistiquePeriode> getStatistiquesPeriode(
-        PeriodeStatistique periode, 
-        int annee, 
-        Integer mois
-    ) {
-        List<HistoriqueReservation> reservations;
+    public Double calculerRevenuTotal() {
+        Double revenu = historiqueRepository.sumRevenuTotal();
+        return (revenu != null) ? revenu : 0.0;
+    }
+    
+    // --- TOP ELEMENTS ---
 
-        if (mois != null) {
-            LocalDateTime debut = LocalDateTime.of(annee, mois, 1, 0, 0);
-            LocalDateTime fin = debut.plusMonths(1).minusSeconds(1);
-            // Attention : Assurez-vous que votre Repository accepte LocalDateTime, 
-            // sinon une conversion vers OffsetDateTime sera nécessaire ici aussi.
-            reservations = historiqueRepository.findByDateDebutBetween(debut, fin);
-        } else {
-            LocalDateTime debut = LocalDateTime.of(annee, 1, 1, 0, 0);
-            LocalDateTime fin = LocalDateTime.of(annee, 12, 31, 23, 59);
-            reservations = historiqueRepository.findByDateDebutBetween(debut, fin);
-        }
+    public EspacePopulaire getEspaceLePlusPopulaire() {
+        List<Object[]> results = historiqueRepository.findMostPopularEspace();
+        if (results.isEmpty()) return null;
 
-        // Grouper par période
-        Map<String, List<HistoriqueReservation>> groupes = switch (periode) {
-            case JOUR -> reservations.stream()
-                .collect(Collectors.groupingBy(r -> r.getDateDebut().toLocalDate().toString()));
-            case SEMAINE -> reservations.stream()
-                .collect(Collectors.groupingBy(r -> "Semaine " + r.getDateDebut().getDayOfYear() / 7));
-            case MOIS -> reservations.stream()
-                .collect(Collectors.groupingBy(r -> r.getDateDebut().getMonth().toString()));
-            case ANNEE -> reservations.stream()
-                .collect(Collectors.groupingBy(r -> String.valueOf(r.getDateDebut().getYear())));
-        };
+        Object[] row = results.get(0);
+        // Mapping sécurisé
+        Long id = ((Number) row[0]).longValue();
+        String nom = (String) row[1];
+        Integer count = ((Number) row[2]).intValue();
 
-        return groupes.entrySet().stream()
-            .map(entry -> {
-                StatistiquePeriode stat = new StatistiquePeriode();
-                stat.setPeriode(entry.getKey());
-                stat.setNombreReservations(entry.getValue().size());
-
-                double revenu = entry.getValue().stream()
-                    .filter(r -> r.getStatut() != StatutReservation.ANNULEE)
-                    .mapToDouble(HistoriqueReservation::getMontantTotal)
-                    .sum();
-                stat.setRevenu(revenu);
-
-                // TODO: Implémenter le calcul réel du taux d'occupation par période
-                stat.setTauxOccupation(50.0); 
-
-                return stat;
-            })
-            .collect(Collectors.toList());
+        return new EspacePopulaire(id, nom, count);
     }
 
-    /**
-     * Recommandations personnalisées pour un client
-     */
-    public List<StatistiqueEspace> recommanderEspaces(Long clientId) {
-        List<HistoriqueReservation> historique = 
-            historiqueRepository.findByClientIdOrderByDateDebutDesc(clientId);
+    public ClientFidele getClientLePlusFidele() {
+        List<Object[]> results = historiqueRepository.findMostActiveClient();
+        if (results.isEmpty()) return null;
 
-        if (historique.isEmpty()) {
-            return getTopEspaces(5);
-        }
+        Object[] row = results.get(0);
+        // Mapping sécurisé
+        Long id = ((Number) row[0]).longValue();
+        String nom = (String) row[1] + " " + (String) row[2];
+        Integer count = ((Number) row[3]).intValue();
+        Double total = ((Number) row[4]).doubleValue();
 
-        Map<String, Long> typesPreferences = historique.stream()
-            .collect(Collectors.groupingBy(
-                HistoriqueReservation::getTypeEspace, 
-                Collectors.counting()
-            ));
-
-        String typePreferee = typesPreferences.entrySet().stream()
-            .max(Map.Entry.comparingByValue())
-            .map(Map.Entry::getKey)
-            .orElse(null);
-
-        List<Object[]> data = historiqueRepository.findStatistiquesByEspace();
-
-        return data.stream()
-            .filter(row -> typePreferee == null || typePreferee.equals(row[2]))
-            .map(row -> {
-                StatistiqueEspace stat = new StatistiqueEspace();
-                stat.setEspaceId((Long) row[0]);
-                stat.setNomEspace((String) row[1]);
-                stat.setTypeEspace((String) row[2]);
-                stat.setNombreReservations(((Long) row[3]).intValue());
-                stat.setRevenuGenere((Double) row[4]);
-
-                Double noteMoyenne = avisRepository.findAverageNoteByEspaceId((Long) row[0]);
-                stat.setNoteMoyenne(noteMoyenne);
-
-                return stat;
-            })
-            .sorted((a, b) -> {
-                double scoreA = (a.getNoteMoyenne() != null ? a.getNoteMoyenne() : 0) * 0.7 +
-                                a.getNombreReservations() * 0.3;
-                double scoreB = (b.getNoteMoyenne() != null ? b.getNoteMoyenne() : 0) * 0.7 +
-                                b.getNombreReservations() * 0.3;
-                return Double.compare(scoreB, scoreA);
-            })
-            .limit(5)
-            .collect(Collectors.toList());
+        return new ClientFidele(id, nom, count, total);
     }
 
-    /**
-     * Top espaces les mieux notés
-     */
+    // --- LISTE DETAILLEE ---
+
     public List<StatistiqueEspace> getTopEspaces(int limit) {
+        // Cette méthode nécessitait la correction dans le Repository
         List<Object[]> data = historiqueRepository.findStatistiquesByEspace();
 
         return data.stream()
             .map(row -> {
                 StatistiqueEspace stat = new StatistiqueEspace();
-                stat.setEspaceId((Long) row[0]);
+                stat.setEspaceId(((Number) row[0]).longValue());
                 stat.setNomEspace((String) row[1]);
                 stat.setTypeEspace((String) row[2]);
-                stat.setNombreReservations(((Long) row[3]).intValue());
-                stat.setRevenuGenere((Double) row[4]);
+                stat.setNombreReservations(((Number) row[3]).intValue());
+                
+                Double revenu = (row[4] != null) ? ((Number) row[4]).doubleValue() : 0.0;
+                stat.setRevenuGenere(revenu);
 
-                Double noteMoyenne = avisRepository.findAverageNoteByEspaceId((Long) row[0]);
-                stat.setNoteMoyenne(noteMoyenne);
+                // Appel croisé au Repository Avis
+                Double noteMoyenne = avisRepository.findAverageNoteByEspaceId(stat.getEspaceId());
+                stat.setNoteMoyenne(noteMoyenne != null ? noteMoyenne : 0.0);
+                
+                // Calcul fictif du taux par espace
+                stat.setTauxOccupation(stat.getNombreReservations() / 30.0 * 100); 
 
                 return stat;
             })
-            .filter(s -> s.getNoteMoyenne() != null)
-            .sorted((a, b) -> Double.compare(
-                b.getNoteMoyenne() != null ? b.getNoteMoyenne() : 0,
-                a.getNoteMoyenne() != null ? a.getNoteMoyenne() : 0
-            ))
+            // Tri par note moyenne décroissante, puis par nb de réservations
+            .sorted((a, b) -> {
+                int compareNote = Double.compare(b.getNoteMoyenne(), a.getNoteMoyenne());
+                if (compareNote != 0) return compareNote;
+                return Integer.compare(b.getNombreReservations(), a.getNombreReservations());
+            })
             .limit(limit)
             .collect(Collectors.toList());
     }

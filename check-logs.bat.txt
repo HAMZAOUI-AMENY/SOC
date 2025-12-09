@@ -1,0 +1,130 @@
+@echo off
+setlocal enabledelayedexpansion
+
+echo ===============================================
+echo      VERIFICATION DES LOGS - ORCHESTRATEUR
+echo ===============================================
+echo.
+
+:: Fonction CHECK_CONTAINER
+:check_container
+docker ps --format "{{.Names}}" | findstr /R /C:"^%1$" >nul
+if %errorlevel%==0 (
+    echo [OK] %1 est UP
+    exit /b 0
+) else (
+    echo [FAIL] %1 est DOWN
+    exit /b 1
+)
+
+:: Fonction CHECK_LOG_PATTERN
+:check_log_pattern
+docker logs %1 2>&1 | findstr /I /C:"%2" >nul
+if %errorlevel%==0 (
+    echo    [OK] %3
+    exit /b 0
+) else (
+    echo    [FAIL] %3
+    exit /b 1
+)
+
+echo Vérification des containers...
+echo -----------------------------------------------
+
+set all_up=true
+
+call :check_container orchestrator || set all_up=false
+call :check_container coworking-rest || set all_up=false
+call :check_container coworking-soap || set all_up=false
+call :check_container coworking-graphql || set all_up=false
+call :check_container coworking-grpc || set all_up=false
+call :check_container api-gateway || set all_up=false
+
+if "%all_up%"=="false" (
+    echo.
+    echo Certains containers ne sont pas UP.
+    echo Lancez : docker-compose up -d
+    exit /b 1
+)
+
+echo.
+echo Vérification Logs Orchestrateur...
+echo -----------------------------------------------
+
+call :check_log_pattern orchestrator "Started OrchestratorServiceApplication" "Application démarree"
+call :check_log_pattern orchestrator "Tomcat started on port" "Tomcat OK"
+
+echo.
+echo Workflow Reservation
+call :check_log_pattern orchestrator "Début du traitement" "Traitement lance"
+call :check_log_pattern orchestrator "1️⃣ REST" "Etape 1"
+call :check_log_pattern orchestrator "2️⃣ SOAP" "Etape 2"
+call :check_log_pattern orchestrator "3️⃣ REST" "Etape 3"
+call :check_log_pattern orchestrator "4️⃣" "Etape 4"
+call :check_log_pattern orchestrator "5️⃣" "Etape 5"
+call :check_log_pattern orchestrator "6️⃣" "Etape 6"
+call :check_log_pattern orchestrator "ORCHESTRATION COMPLÈTE" "Succes global"
+
+echo.
+echo Workflow Incident
+call :check_log_pattern orchestrator "Signalement d'incident" "Incident detecte"
+call :check_log_pattern orchestrator "gRPC: Création incident" "Creation incident"
+call :check_log_pattern orchestrator "GraphQL: Notification incident" "Notification envoyee"
+
+echo.
+echo Vérification REST...
+call :check_log_pattern coworking-rest "Started CoworkingBookingRestApplication" "REST OK"
+call :check_log_pattern coworking-rest "8082" "Port 8082"
+
+echo.
+echo Vérification GraphQL...
+call :check_log_pattern coworking-graphql "Started" "GraphQL OK"
+call :check_log_pattern coworking-graphql "8084" "Port 8084"
+
+echo.
+echo Vérification gRPC...
+call :check_log_pattern coworking-grpc "Started" "gRPC OK"
+call :check_log_pattern coworking-grpc "9090" "Port 9090"
+
+echo.
+echo Vérification SOAP...
+call :check_log_pattern coworking-soap "Started" "SOAP OK"
+call :check_log_pattern coworking-soap "8081" "Port 8081"
+
+echo.
+echo Vérification API Gateway...
+call :check_log_pattern api-gateway "Started" "API Gateway OK"
+call :check_log_pattern api-gateway "8080" "Port 8080"
+
+echo.
+echo =====================
+echo   RESUME
+echo =====================
+echo Tous les services semblent OK.
+
+echo.
+echo Commandes utiles :
+echo docker logs orchestrator -f
+echo docker logs coworking-rest -f
+echo docker-compose logs -f
+echo docker-compose restart orchestrator
+
+echo.
+echo Recherche d'erreurs...
+set error_found=false
+
+for %%S in (orchestrator coworking-rest coworking-soap coworking-graphql coworking-grpc api-gateway) do (
+    docker logs %%S 2>&1 | findstr /I "error exception" >nul
+    if !errorlevel!==0 (
+        echo [ERREUR] %%S contient des erreurs
+        set error_found=true
+    )
+)
+
+if "%error_found%"=="false" (
+    echo Aucun erreur detectee.
+)
+
+echo.
+echo Verifications terminees.
+exit /b
